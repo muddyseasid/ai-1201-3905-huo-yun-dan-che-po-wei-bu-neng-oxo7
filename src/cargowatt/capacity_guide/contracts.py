@@ -24,6 +24,10 @@ class Cohort:
     reason: str = 'DEFAULT_ROUTE'
     bucket: int | None = None
 
+    @property
+    def review_required(self):
+        return self.reason not in ('', 'DEFAULT_ROUTE')
+
 
 def observation_value(entry, *, at, history, key='value', maximum=1.0):
     if not isinstance(entry, dict):

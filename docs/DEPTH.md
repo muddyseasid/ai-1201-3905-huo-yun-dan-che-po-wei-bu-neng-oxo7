@@ -26,5 +26,9 @@
 | TRAP-43 | 空查询无候选也有确定结果 | `src/cargowatt/dock_facets/service.py` | `tests/test_dock_facets.py::TestRetrieval::test_empty_request_distinct_from_dirty_row` |
 | TRAP-53 | 加入其他候选不改变已存在候选的信号 | `src/cargowatt/capacity_guide/service.py` | `tests/test_capacity_guide.py::TestSignal::test_candidate_invariance_in_mixed_batch` `tests/test_dock_facets.py::TestRetrieval::test_facet_mask_isolates_scores` |
 | TRAP-54 | 修改字典后下游不复用上一份索引 | `src/cargowatt/dock_facets/service.py` | `tests/test_dock_facets.py::TestRetrieval::test_upstream_dictionary_replacement` |
+| TRAP-55 | 停办推进代际后同版本失败观测不可读 | `src/cargowatt/charge_receipts/service.py` | `tests/test_charge_receipts.py::TestReceipt::test_observations_follow_content_version_across_epochs` `tests/test_integration.py::TestGenerationLifecycle::test_failure_pressure_survives_hold` |
+| TRAP-56 | 回退旧版本被新版本失败记录牵连 | `src/cargowatt/charge_receipts/service.py` | `tests/test_charge_receipts.py::TestReceipt::test_outcomes_stay_with_their_content_version` `tests/test_integration.py::TestGenerationLifecycle::test_rollback_isolates_failure_records_by_version` |
+| TRAP-57 | 代际漂移时写入孤儿回执 | `src/cargowatt/flow.py` `src/cargowatt/charge_receipts/service.py` | `tests/test_charge_receipts.py::TestReceipt::test_save_guard_blocks_orphan_receipt` `tests/test_integration.py::TestGenerationLifecycle::test_receipt_skipped_when_generation_drifts` |
+| TRAP-58 | 近期失败偏多的路线仍直接给出可执行建议 | `src/cargowatt/capacity_guide/versioned_codec.py` `src/cargowatt/dock_choice/confidence_band.py` | `tests/test_capacity_guide.py::TestSignal::test_failure_pressure_marks_route_for_review` `tests/test_dock_choice.py::TestSelection::test_pressured_route_is_not_directly_executable` |
 
 发布安装同一个版本的索引、信号、限制与排序策略。服务以一次读取获得内容和实时限制，每张回执记录使用的版本与激活代际。

@@ -56,6 +56,19 @@ class TestCatalog(Base):
         self.assertEqual(snapshot.rows['first']['revision'], 1)
         self.assertEqual(snapshot.version, restored['version'])
 
+    def test_hold_and_rollback_advance_generation(self):
+        self.publish()
+        held = self.hold(1)
+        self.assertEqual((held['epoch'], held['version']), (2, 1))
+        self.desk.catalog.promote({'expected_epoch': 2, 'records': [SAMPLE | {'revision': 2}]})
+        restored = self.desk.catalog.restore({'expected_epoch': 3, 'version': 1})
+        self.assertEqual((restored['epoch'], restored['version']), (4, 1))
+        self.assertEqual(self.desk.status()['epoch'], 4)
+        self.assertEqual([entry['epoch'] for entry in self.desk.catalog.history()], [1, 2, 3, 4])
+        self.assertEqual(self.desk.catalog.version_for_epoch(4), 1)
+        with self.assertRaisesRegex(Missing, 'UNKNOWN_GENERATION'):
+            self.desk.catalog.version_for_epoch(99)
+
     def test_unknown_release_does_not_change_head(self):
         self.publish()
         with self.assertRaisesRegex(Missing, 'UNKNOWN_GENERATION'):

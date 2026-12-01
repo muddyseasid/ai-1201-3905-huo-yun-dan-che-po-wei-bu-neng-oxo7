@@ -94,7 +94,10 @@ def decide(snapshot, request, cohort, entries, limit, rule):
         return {'items': [], 'decision': 'INSUFFICIENT_CONFIDENCE', 'observed': round(leaders[0][0], 7)}
     gap = leaders[0][0] - leaders[1][0] if len(leaders) > 1 else None
     review = confidence_review(leaders,gap,rule)
-    manual = gap is not None and gap < rule.gap or review['observed_confirmations'] < rule.confirmations
+    pressured = cohort is not None and cohort.review_required
+    if pressured:
+        review['route_reason'] = cohort.reason
+    manual = pressured or (gap is not None and gap < rule.gap) or review['observed_confirmations'] < rule.confirmations
     decision = 'NEEDS_REVIEW' if manual else 'SUGGESTED'
     items = operator_decisions(leaders[:limit],rule)
     groups = sorted({entry['group'] for entry in items})

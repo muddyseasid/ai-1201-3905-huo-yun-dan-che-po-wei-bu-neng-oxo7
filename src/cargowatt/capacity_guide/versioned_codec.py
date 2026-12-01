@@ -9,16 +9,28 @@ class Compatibility:
     minimum_confidence: float
     baseline_capacity: float
     allowed_version: int
+    failure_limit: int
+    failure_rate: float
 
 
 def configure(policy):
     source = policy.source
     return Compatibility(number(source.get('minimum_confidence', .55), 'minimum confidence'),
                          number(source.get('safe_capacity', .24), 'safe capacity'),
-                         integer(source.get('feature_version', 2), 'feature version', 1, 2))
+                         integer(source.get('feature_version', 2), 'feature version', 1, 2),
+                         integer(source.get('failure_limit', 3), 'failure limit', 1, 10000),
+                         number(source.get('failure_rate', .5), 'failure rate', 0, 1))
 
 
 def pick_route(request, observations, limits):
+    stats = observations.get(Cohort().lane) if observations else None
+    if stats:
+        total = stats.get('total') or 0
+        failed = stats.get('failed') or 0
+        if total > 0 and failed >= limits.failure_limit and failed/total >= limits.failure_rate:
+            # Recent failures pile up on this route: stop issuing directly
+            # executable suggestions and send the decision to manual review.
+            return Cohort(reason='RECENT_FAILURE_PRESSURE')
     return Cohort()
 
 

@@ -12,6 +12,10 @@ from .charge_receipts.contracts import RunKey, rolling_funnel
 from .charge_receipts.service import Receipts
 
 
+class GenerationMoved(Conflict):
+    """激活代际在决定准备期间漂移，回执不得按旧代际落盘。"""
+
+
 class Desk:
     def __init__(self, home):
         path = Path(home)
@@ -33,17 +37,24 @@ class Desk:
             key = RunKey.build(request, snapshot)
             answer = self.receipts.replay(key)
             if answer is None:
-                answer = self._decide(snapshot, request, key)
+                try:
+                    answer = self._decide(snapshot, request, key)
+                except GenerationMoved:
+                    continue
             if self.catalog.read().epoch == snapshot.epoch:
                 return answer
         raise Conflict('CATALOG_MOVED_DURING_REQUEST')
+
+    def _assert_generation(self, epoch):
+        if self.catalog.read().epoch != epoch:
+            raise GenerationMoved('CATALOG_MOVED_DURING_REQUEST')
 
     def _decide(self, snapshot, request, key):
         visible, denied = available(snapshot, request)
         eligible_snapshot = replace(snapshot, rows=visible)
         recalled, channels = inspect_query(eligible_snapshot, request)
         window = epoch_horizon(snapshot, request.at)
-        observations = self.receipts.observations(snapshot.epoch, window['first_observation'], window['before'])
+        observations = self.receipts.observations(snapshot.version, window['first_observation'], window['before'])
         cohort, scored, provenance = distribution(snapshot, request, recalled, observations)
         checked, declined = assess(snapshot, request, scored, cohort)
         for reason, count in declined.items():
@@ -53,7 +64,7 @@ class Desk:
                       route_reason=cohort.reason, experiment=cohort.experiment, bucket=cohort.bucket,
                       digest=snapshot.digest, at=request.at)
         result['observation_window'] = window
-        return self.receipts.save(key, cohort.lane, result)
+        return self.receipts.save(key, cohort.lane, result, guard=lambda: self._assert_generation(snapshot.epoch))
 
     def status(self):
         latest = self.catalog.read()
@@ -68,8 +79,13 @@ class Desk:
     def funnel(self, request):
         latest = self.catalog.read()
         timestamp = integer(request.get('at'),'report cutoff')
-        active = integer(request.get('epoch',latest.epoch),'activation')
-        return {'epoch':active,'at':timestamp,'windows':rolling_funnel(self.receipts,active,timestamp)}
+        if request.get('version') is not None:
+            active = integer(request.get('version'),'activation')
+        elif request.get('epoch') is not None:
+            active = self.catalog.version_for_epoch(integer(request.get('epoch'),'activation'))
+        else:
+            active = latest.version
+        return {'version':active,'at':timestamp,'windows':rolling_funnel(self.receipts,active,timestamp)}
 
     def citation(self, payload):
         from .model import identifier

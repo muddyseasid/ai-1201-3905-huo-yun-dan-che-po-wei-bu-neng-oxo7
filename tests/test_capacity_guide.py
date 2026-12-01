@@ -55,3 +55,17 @@ class TestSignal(Base):
         second = self.decision(SAMPLE | {'attributes': {'forecast':equivalent}})[1][0].signal
         self.assertAlmostEqual(first, second)
         self.assertAlmostEqual(second, .45+.75*.75)
+
+    def test_failure_pressure_marks_route_for_review(self):  # TRAP-58
+        from cargowatt.capacity_guide.contracts import SignalPolicy
+        from cargowatt.capacity_guide.versioned_codec import configure, pick_route
+        limits = configure(SignalPolicy.parse({'signal': {}}))
+        pressured = pick_route(self.query, {'standard': {'total': 4, 'failed': 3}}, limits)
+        self.assertEqual(pressured.reason, 'RECENT_FAILURE_PRESSURE')
+        self.assertTrue(pressured.review_required)
+        calm = pick_route(self.query, {'standard': {'total': 4, 'failed': 1}}, limits)
+        self.assertEqual(calm.reason, 'DEFAULT_ROUTE')
+        self.assertFalse(calm.review_required)
+        self.assertEqual(pick_route(self.query, {}, limits).reason, 'DEFAULT_ROUTE')
+        self.assertEqual(pick_route(self.query, {'standard': {'total': 2, 'failed': 2}}, limits).reason,
+                         'DEFAULT_ROUTE')

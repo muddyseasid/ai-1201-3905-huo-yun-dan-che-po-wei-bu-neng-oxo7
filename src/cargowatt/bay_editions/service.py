@@ -109,6 +109,13 @@ class Catalog:
             changes = conn.execute('SELECT * FROM activation WHERE epoch>? ORDER BY epoch LIMIT 100', (after,))
             return [dict(row) for row in changes]
 
+    def version_for_epoch(self, epoch):
+        with self.database.connect() as conn:
+            row = conn.execute('SELECT version FROM activation WHERE epoch=?', (epoch,)).fetchone()
+        if row is None:
+            raise Missing('UNKNOWN_GENERATION')
+        return row['version']
+
     def release_info(self, version):
         with self.database.connect() as conn:
             state, parent, digest = self._read_release(conn, version)

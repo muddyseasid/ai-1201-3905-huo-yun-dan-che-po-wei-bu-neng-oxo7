@@ -35,14 +35,14 @@ class Exposure:
                    integer(row.get('epoch'), 'epoch'), integer(row.get('at'), 'at'), row['failed'])
 
 
-def rolling_funnel(journal, epoch, at):
+def rolling_funnel(journal, version, at):
     bounds = [300,1800,3600]
     report = []
     previous_seen = 0
     previous_failed = 0
     for duration in bounds:
         start = max(0, at-duration)
-        snapshots = journal.observations(epoch,start,at)
+        snapshots = journal.observations(version,start,at)
         seen = sum(value['total'] for value in snapshots.values())
         incidents = sum(value['failed'] for value in snapshots.values())
         report.append({'window_seconds':duration,'start':start,'end':at,'observed':seen,'failed':incidents,

@@ -53,3 +53,11 @@ class TestSelection(Base):
         result = self.select([replace(self.hit,relevance=.09)])
         self.assertEqual(result['decision'],'INSUFFICIENT_CONFIDENCE')
         self.assertFalse(result['items'])
+
+    def test_pressured_route_is_not_directly_executable(self):  # TRAP-58
+        self.assertEqual(self.select([self.hit])['decision'], 'SUGGESTED')
+        pressured = choose_with_metrics(self.snapshot, self.request, Cohort(reason='RECENT_FAILURE_PRESSURE'),
+                                        [self.hit])
+        self.assertEqual(pressured['decision'], 'NEEDS_REVIEW')
+        self.assertTrue(pressured['items'])
+        self.assertEqual(pressured['verification']['route_reason'], 'RECENT_FAILURE_PRESSURE')
